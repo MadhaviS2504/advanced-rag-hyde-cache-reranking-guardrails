@@ -9,10 +9,6 @@ from app.config import settings
 from app.models import RetrievedChunk
 
 
-
-VECTOR_SIZE = 1536
-
-
 def get_client() -> QdrantClient:
     return QdrantClient(url=settings.qdrant_url, timeout=30)
 
@@ -23,7 +19,10 @@ def ensure_collection() -> None:
     if settings.qdrant_collection not in existing:
         client.create_collection(
             collection_name=settings.qdrant_collection,
-            vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
+            vectors_config=VectorParams(
+                size=settings.embedding_dimensions,
+                distance=Distance.COSINE,
+            ),
         )
 
 def upsert_chunks(chunks: list[RetrievedChunk], embeddings: list[list[float]]) -> None:

@@ -154,11 +154,20 @@ class QueryCacheService:
             settings.cache_ttl_sql_result,
         )
 
-    def embedding_key(self, text: str) -> str:
-        return self._key("embedding", text)
+    def embedding_key(self, text: str, model: str, task_type: str) -> str:
+        cache_input = json.dumps(
+            {"model": model, "task_type": task_type, "text": text},
+            sort_keys=True,
+        )
+        return self._key("embedding:v2", cache_input)
 
-    def get_embedding(self, text: str) -> list[float] | None:
-        value = self._get("embedding", self.embedding_key(text))
+    def get_embedding(
+        self,
+        text: str,
+        model: str,
+        task_type: str,
+    ) -> list[float] | None:
+        value = self._get("embedding", self.embedding_key(text, model, task_type))
         if value is None:
             return None
         try:
@@ -169,10 +178,16 @@ class QueryCacheService:
             logger.exception("Invalid embedding cache payload")
         return None
 
-    def set_embedding(self, text: str, vector: list[float]) -> None:
+    def set_embedding(
+        self,
+        text: str,
+        vector: list[float],
+        model: str,
+        task_type: str,
+    ) -> None:
         self._set(
             "embedding",
-            self.embedding_key(text),
+            self.embedding_key(text, model, task_type),
             json.dumps(vector),
             settings.cache_ttl_embeddings,
         )

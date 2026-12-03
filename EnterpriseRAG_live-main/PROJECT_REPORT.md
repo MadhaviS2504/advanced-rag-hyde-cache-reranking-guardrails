@@ -87,8 +87,8 @@ oncall_logs(id, incident_id, engineer, action, notes, logged_at)
 | **Language** | Python 3.12 |
 | **API Framework** | FastAPI 0.115 |
 | **Orchestration** | LangGraph (with Postgres checkpointer + interrupts) |
-| **LLM** | OpenAI GPT-4o / GPT-4o-mini |
-| **Embeddings** | OpenAI `text-embedding-3-small` |
+| **LLM** | Google Gemini `gemini-3.5-flash-lite` |
+| **Embeddings** | Google Gemini `gemini-embedding-001` |
 | **Vector Store** | Qdrant (dense + sparse vectors) |
 | **Sparse Encoder** | FastEmbed / BM25 |
 | **Reranker** | Local cross-encoder (BGE) / Voyage AI |
@@ -208,7 +208,7 @@ flowchart LR
     CRAG -->|ok| Spot[Spotlighting<br/>XML-wrap chunks]
     Web --> Spot
 
-    Spot --> Gen[LLM Generate<br/>gpt-4o]
+    Spot --> Gen[LLM Generate<br/>gemini-3.5-flash-lite]
     Gen --> SR{Self-RAG<br/>reflect?}
     SR -->|needs regen| Gen
     SR -->|ok| Validate[L9 Output Validation]
@@ -467,11 +467,11 @@ Possible enhancements learners can attempt after finishing the core project:
 - **🧑‍🚀 Agentic RAG** — Convert the LangGraph into a true ReAct agent that can plan, call multiple tools, and self-correct over many steps.
 - **📊 Observability Stack** — Add **Langfuse** or **Arize Phoenix** for distributed tracing of every LLM call, retrieval, and cache hit.
 - **🧪 Continuous Eval in CI** — Run Ragas evaluation on every PR and gate merges on retrieval & faithfulness scores.
-- **🌐 Multi-Lingual Support** — Replace `text-embedding-3-small` with a multilingual model (e.g. BGE-M3) and add language detection at the router.
+- **🌐 Multi-Lingual Support** — Evaluate multilingual embedding models (e.g. BGE-M3) and add language detection at the router.
 - **🔁 Streaming Responses** — Convert `/query` to a streaming SSE endpoint and stream tokens to the Streamlit UI.
 - **🐳 Full Kubernetes Deployment** — Replace ECS with Helm charts, deploy Qdrant + Postgres as StatefulSets, add HPA.
 - **🛡️ NeMo Guardrails Integration** — Replace the bespoke security pipeline with NVIDIA NeMo Guardrails for declarative rails.
-- **🔍 Self-Hosted Embeddings** — Drop the OpenAI embedding dependency in favor of a local BGE / E5 model for full data sovereignty.
+- **🔍 Self-Hosted Embeddings** — Replace hosted Gemini embeddings with a local BGE / E5 model for full data sovereignty.
 - **🎯 Fine-Tuned Reranker** — Fine-tune a cross-encoder on collected (query, doc, label) triples from production traffic.
 
 ---
@@ -493,7 +493,7 @@ Possible enhancements learners can attempt after finishing the core project:
 - **FastAPI** — [fastapi.tiangolo.com](https://fastapi.tiangolo.com)
 - **Qdrant** — [qdrant.tech/documentation](https://qdrant.tech/documentation)
 - **Upstash Redis** — [upstash.com/docs/redis](https://upstash.com/docs/redis)
-- **OpenAI API** — [platform.openai.com/docs](https://platform.openai.com/docs)
+- **Gemini API** — [ai.google.dev](https://ai.google.dev/gemini-api/docs)
 - **Tavily Search** — [docs.tavily.com](https://docs.tavily.com)
 - **llm-guard** — [llm-guard.com](https://llm-guard.com)
 - **Docling** — [github.com/DS4SD/docling](https://github.com/DS4SD/docling)

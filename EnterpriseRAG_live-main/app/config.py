@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 _ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 load_dotenv(_ENV_FILE, override=False)
 
@@ -28,17 +27,20 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=_ENV_FILE,
         env_file_encoding="utf-8",
+        extra="ignore",
     )
 
     # Language models and embeddings
-    openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
-    llm_model_answer: str = "gpt-4o"
-    llm_model_grader: str = "gpt-4o-mini"
-    embedding_model: str = "text-embedding-3-small"
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_openai_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    llm_model_answer: str = "gemini-3.5-flash-lite"
+    llm_model_grader: str = "gemini-3.5-flash-lite"
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 1536
 
     # Vector storage
     qdrant_url: str = "http://localhost:6333"
-    qdrant_collection: str = "documents"
+    qdrant_collection: str = "documents_gemini"
 
     # Relational database
     database_url: str = "postgresql://postgres:postgres@localhost:5432/adv_rag"
@@ -115,7 +117,7 @@ class Settings(BaseSettings):
     self_reflective_enabled_by_default: bool = False
 
     # SQL generation
-    vanna_model: str = "gpt-4o"
+    vanna_model: str = "gemini-3.5-flash-lite"
     vanna_temperature: float = 0.0
     vanna_seed: int = 42
 

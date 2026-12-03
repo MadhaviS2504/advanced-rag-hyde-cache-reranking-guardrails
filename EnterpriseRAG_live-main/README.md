@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.6-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Qdrant](https://img.shields.io/badge/Qdrant-Vector_DB-DC244C?logo=qdrant)](https://qdrant.tech)
 [![Postgres](https://img.shields.io/badge/Postgres-16-4169E1?logo=postgresql)](https://www.postgresql.org)
-[![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4o-412991?logo=openai)](https://openai.com)
+[![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini)](https://ai.google.dev/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C?logo=langchain)](https://langchain.com/langgraph)
 [![Upstash](https://img.shields.io/badge/Upstash-Redis-00E9A3?logo=upstash)](https://upstash.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -230,12 +230,12 @@ flowchart LR
         Dense --> Rerank
         Hybrid --> Rerank
 
-        Rerank --> CRAG[CRAG Grading<br/>gpt-4o-mini]
+        Rerank --> CRAG[CRAG Grading<br/>gemini-3.5-flash-lite]
         CRAG -->|low relevance| Web[Tavily Web Search]
         CRAG -->|ok| Spotlight[Spotlighting]
         Web --> Spotlight
 
-        Spotlight --> Gen[LLM Generate<br/>gpt-4o]
+        Spotlight --> Gen[LLM Generate<br/>gemini-3.5-flash-lite]
         Gen --> Reflect{Self-Reflect?}
         Reflect -->|needs regen| Gen
         Reflect -->|ok| Validate[Output Validate]
@@ -264,7 +264,7 @@ flowchart TD
 | `rag_answer` | `sha256(question + flags)` | 1 hour | Full RAG/HYBRID answers |
 | `sql_gen` | `sha256(question)` | 24 hours | Generated SQL statements |
 | `sql_result` | `sha256(normalized SQL)` | 15 minutes | SELECT result rows |
-| **embedding** | `sha256(text)` | 7 days | OpenAI embedding vectors |
+| **embedding** | `sha256(model + task + text)` | 7 days | Gemini embedding vectors |
 | `intent_router` | `sha256(question.lower())` | 24 hours | Intent classification |
 
 Doc deduplication (S3 or local FS) acts as a sixth, indefinite cache for uploaded file bodies keyed by SHA-256.
@@ -277,7 +277,7 @@ Doc deduplication (S3 or local FS) acts as a sixth, indefinite cache for uploade
 flowchart LR
     Upload[POST /documents/upload<br/>Admin JWT] --> Parse[Parse PDF<br/>docling / pypdf]
     Parse --> Chunk[Chunk + Metadata]
-    Chunk --> Embed[OpenAI Embeddings]
+    Chunk --> Embed[Gemini Embeddings]
     Embed --> Upsert[Upsert to Qdrant]
     Upsert --> Done[Searchable]
 ```
@@ -291,7 +291,7 @@ flowchart LR
 ```bash
 ✅ Python 3.12+
 ✅ Docker & Docker Compose
-✅ OpenAI API Key
+✅ Gemini API Key (Google AI Studio)
 ✅ Upstash Redis URL + Token
 ✅ Tavily API Key (optional, for web-search fallback)
 ```
@@ -496,16 +496,19 @@ My_project/
 Key settings in `.env`:
 
 ```bash
-# 🤖 LLM Configuration
-OPENAI_API_KEY=sk-...
-LLM_MODEL_ANSWER=gpt-4o
-LLM_MODEL_GRADER=gpt-4o-mini
-EMBEDDING_MODEL=text-embedding-3-small
+# 🤖 Gemini LLM & Embeddings
+GEMINI_API_KEY=your-google-ai-studio-api-key
+GEMINI_OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+LLM_MODEL_ANSWER=gemini-3.5-flash-lite
+LLM_MODEL_GRADER=gemini-3.5-flash-lite
+EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSIONS=1536
+VANNA_MODEL=gemini-3.5-flash-lite
 
 # 🗄️ Database & Vector Store
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/adv_rag
 QDRANT_URL=http://localhost:6333
-QDRANT_COLLECTION=documents
+QDRANT_COLLECTION=documents_gemini
 
 # 💾 Cache (Upstash Redis)
 UPSTASH_REDIS_URL=https://...
@@ -536,6 +539,17 @@ S3_CACHE_BUCKET=adv-rag-cache
 
 See `.env.example` for the complete list.
 
+The Gemini models above are available on Google AI Studio's free tier, which
+still has per-project rate limits. Temporary 429s are retried with bounded
+backoff; exhausted daily quotas still require waiting for the quota reset.
+Google's free tier may use submitted content to improve its products, so do not
+send sensitive or confidential data. Embeddings use a separate
+`documents_gemini` collection; re-ingest documents into that collection after
+switching from another embedding model. When upgrading an existing `.env`, set
+`GEMINI_API_KEY`, replace any old OpenAI model names with the values above, and
+set `QDRANT_COLLECTION=documents_gemini`; then run `make seed-docs` to populate
+the new collection without rerunning database migrations.
+
 ---
 
 ## 🚀 Deployment
@@ -555,7 +569,7 @@ See `docs/DEPLOYMENT_GUIDE.md` for deployment details.
 - **Vector DB**: [Qdrant](https://qdrant.tech) — High-performance vector search
 - **Database**: [PostgreSQL](https://www.postgresql.org) — Relational data + LangGraph checkpoints
 - **Cache**: [Upstash Redis](https://upstash.com) — Serverless Redis for caching & rate limits
-- **LLM**: [OpenAI GPT-4o](https://openai.com) — Language model + embeddings
+- **LLM & Embeddings**: [Google Gemini](https://ai.google.dev/) — Free-tier models via Google AI Studio
 - **Security**: [llm-guard](https://llm-guard.com) — Input scanning + moderation
 - **Web Search**: [Tavily](https://tavily.com) — AI search API fallback
 - **Document Parsing**: [Docling](https://github.com/DS4SD/docling) — PDF/MD parsing

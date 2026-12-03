@@ -11,13 +11,8 @@ from fastapi import APIRouter, Depends
 from loguru import logger
 
 from app.config import settings
-
-
 from app.middleware.auth import User, require_admin
 from app.services.query_cache_service import query_cache
-
-
-
 
 router = APIRouter(tags=["admin"])
 
@@ -60,16 +55,18 @@ async def _ping_redis() -> bool:
         logger.debug("Redis health check failed: {}", exc)
         return False
 
-async def _ping_openai() -> bool:
-    """Check that the configured OpenAI API key can list models."""
+async def _ping_gemini() -> bool:
+    """Check that the configured Gemini API key can access the embedding model."""
+    if not settings.gemini_api_key:
+        return False
     try:
-        from openai import AsyncOpenAI
+        from google import genai
 
-        client = AsyncOpenAI(api_key=settings.openai_api_key)
-        await client.models.list()
+        client = genai.Client(api_key=settings.gemini_api_key)
+        await asyncio.to_thread(client.models.get, model=settings.embedding_model)
         return True
     except Exception as exc:
-        logger.debug("OpenAI health check failed: {}", exc)
+        logger.debug("Gemini health check failed: {}", exc)
         return False
 
 async def _ping_tavily() -> bool:
@@ -103,17 +100,17 @@ async def health_check() -> dict[str, Any]:
         _ping_postgres(),
         _ping_qdrant(),
         _ping_redis(),
-        _ping_openai(),
+        _ping_gemini(),
         _ping_tavily(),
         return_exceptions=True,
     )
     postgres_ok = bool(results[0]) if not isinstance(results[0], Exception) else False
     qdrant_ok = bool(results[1]) if not isinstance(results[1], Exception) else False
     redis_ok = bool(results[2]) if not isinstance(results[2], Exception) else False
-    openai_ok = bool(results[3]) if not isinstance(results[3], Exception) else False
+    gemini_ok = bool(results[3]) if not isinstance(results[3], Exception) else False
     tavily_ok = bool(results[4]) if not isinstance(results[4], Exception) else False
 
-    all_ok = postgres_ok and qdrant_ok and redis_ok and openai_ok and tavily_ok
+    all_ok = postgres_ok and qdrant_ok and redis_ok and gemini_ok and tavily_ok
     status = "ok" if all_ok else "degraded"
 
     return {
@@ -121,7 +118,7 @@ async def health_check() -> dict[str, Any]:
         "qdrant": qdrant_ok,
         "postgres": postgres_ok,
         "redis": redis_ok,
-        "openai": openai_ok,
+        "gemini": gemini_ok,
         "tavily": tavily_ok
     }
 

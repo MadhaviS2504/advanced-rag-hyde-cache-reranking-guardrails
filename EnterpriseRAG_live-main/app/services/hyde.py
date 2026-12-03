@@ -6,7 +6,6 @@ from app.services.embedding_service import embed_texts
 from app.services.llm_service import generate
 from app.services.vector_store import search
 
-
 _HYDE_SYSTEM_PROMPT = (
     "You are a helpful assistant. Given a user question, write a brief, plausible answer "
     "(2-3 sentences) that would help retrieve relevant documents. Write only the answer, "
@@ -44,8 +43,8 @@ class HyDERetriever:
 
         if not all_texts:
             return []
-        
-        embeddings = embed_texts(all_texts)
+
+        embeddings = embed_texts(all_texts, task_type="RETRIEVAL_QUERY")
 
         all_results: list[RetrievedChunk] = []
 

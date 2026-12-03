@@ -13,16 +13,14 @@ from app.security.spotlighting import build_spotlighted_context
 from app.security.system_prompt import build_system_prompt
 from app.services.crag import crag_pipeline
 from app.services.embedding_service import embed_texts
-from app.services.reranking import Reranker
-from app.services.llm_service import generate
-from app.services.vector_store import search, hybrid_search, sparse_search
-from app.services.self_reflective import reflect_on_answer, should_regenerate
 from app.services.hyde import HyDERetriever
-from app.services.router_service import classify_intent
-from app.services.sql_service import SQLService
+from app.services.llm_service import generate
 from app.services.query_cache_service import query_cache
-
-
+from app.services.reranking import Reranker
+from app.services.router_service import classify_intent
+from app.services.self_reflective import reflect_on_answer, should_regenerate
+from app.services.sql_service import SQLService
+from app.services.vector_store import hybrid_search, search, sparse_search
 
 
 def _flag(flags: dict | None, key: str, default):
@@ -52,10 +50,10 @@ def _retrieve(question: str, flags: dict | None = None) -> list[RetrievedChunk]:
     elif mode == "sparse":
         chunks = sparse_search(question, top_k=retrieve_k)
     elif mode == "hybrid":
-        query_embedding = embed_texts([question])[0]
+        query_embedding = embed_texts([question], task_type="RETRIEVAL_QUERY")[0]
         chunks = hybrid_search(query_embedding, question, top_k=retrieve_k)
     else:
-        query_embedding = embed_texts([question])[0]
+        query_embedding = embed_texts([question], task_type="RETRIEVAL_QUERY")[0]
         chunks = search(query_embedding, top_k=retrieve_k)
 
     if rerank and chunks:
