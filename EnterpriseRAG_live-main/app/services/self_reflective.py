@@ -62,6 +62,11 @@ def reflect_on_answer(
     answer: str,
     context: str = "",
 ) -> ReflectionResult:
+    """Evaluate an answer and suggest a refined question when it is weak.
+
+    If model output or JSON parsing fails, the answer is accepted as-is with a
+    passing score so reflection failures do not block response generation.
+    """
     try:
         formatted_prompt = _REFLECTION_PROMPT.format(
             question=question,
@@ -87,6 +92,7 @@ def reflect_on_answer(
 
 
 def should_regenerate(reflection: ReflectionResult, iteration: int) -> bool:
+    """Return whether the reflection score and retry budget allow regeneration."""
     return (
         reflection.needs_regeneration
         and reflection.reflection_score < settings.reflection_min_score

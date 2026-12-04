@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.6-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Qdrant](https://img.shields.io/badge/Qdrant-Vector_DB-DC244C?logo=qdrant)](https://qdrant.tech)
 [![Postgres](https://img.shields.io/badge/Postgres-16-4169E1?logo=postgresql)](https://www.postgresql.org)
-[![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini)](https://ai.google.dev/)
+[![Groq](https://img.shields.io/badge/LLM-Groq-F55036?logo=groq)](https://groq.com/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C?logo=langchain)](https://langchain.com/langgraph)
 [![Upstash](https://img.shields.io/badge/Upstash-Redis-00E9A3?logo=upstash)](https://upstash.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -264,7 +264,7 @@ flowchart TD
 | `rag_answer` | `sha256(question + flags)` | 1 hour | Full RAG/HYBRID answers |
 | `sql_gen` | `sha256(question)` | 24 hours | Generated SQL statements |
 | `sql_result` | `sha256(normalized SQL)` | 15 minutes | SELECT result rows |
-| **embedding** | `sha256(model + task + text)` | 7 days | Gemini embedding vectors |
+| **embedding** | `sha256(model + task + text)` | 7 days | Local Sentence Transformers vectors |
 | `intent_router` | `sha256(question.lower())` | 24 hours | Intent classification |
 
 Doc deduplication (S3 or local FS) acts as a sixth, indefinite cache for uploaded file bodies keyed by SHA-256.
@@ -277,7 +277,7 @@ Doc deduplication (S3 or local FS) acts as a sixth, indefinite cache for uploade
 flowchart LR
     Upload[POST /documents/upload<br/>Admin JWT] --> Parse[Parse PDF<br/>docling / pypdf]
     Parse --> Chunk[Chunk + Metadata]
-    Chunk --> Embed[Gemini Embeddings]
+    Chunk --> Embed[Local Hugging Face Embeddings]
     Embed --> Upsert[Upsert to Qdrant]
     Upsert --> Done[Searchable]
 ```
@@ -291,7 +291,8 @@ flowchart LR
 ```bash
 ✅ Python 3.12+
 ✅ Docker & Docker Compose
-✅ Gemini API Key (Google AI Studio)
+✅ Groq API Key
+✅ Local Hugging Face model cache (downloaded on first use)
 ✅ Upstash Redis URL + Token
 ✅ Tavily API Key (optional, for web-search fallback)
 ```
@@ -304,7 +305,7 @@ uv venv
 source .venv/bin/activate
 
 # 2️⃣ Install dependencies
-uv sync --extra dev --extra ingest --extra local-rerank
+uv sync --extra dev --extra ingest --extra local-rerank --extra local-embeddings
 
 # 3️⃣ Configure environment
 cp .env.example .env
@@ -496,19 +497,21 @@ My_project/
 Key settings in `.env`:
 
 ```bash
-# 🤖 Gemini LLM & Embeddings
-GEMINI_API_KEY=your-google-ai-studio-api-key
-GEMINI_OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-LLM_MODEL_ANSWER=gemini-3.5-flash-lite
-LLM_MODEL_GRADER=gemini-3.5-flash-lite
-EMBEDDING_MODEL=gemini-embedding-001
-EMBEDDING_DIMENSIONS=1536
-VANNA_MODEL=gemini-3.5-flash-lite
+# 🤖 Groq LLM + local Hugging Face embeddings
+GROQ_API_KEY=your-groq-api-key
+GROQ_FALLBACK_API_KEY=
+GROQ_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL_ANSWER=openai/gpt-oss-20b
+LLM_MODEL_GRADER=openai/gpt-oss-20b
+LLM_MODEL_FALLBACK=openai/gpt-oss-120b
+EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+EMBEDDING_DIMENSIONS=384
+VANNA_MODEL=openai/gpt-oss-20b
 
 # 🗄️ Database & Vector Store
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/adv_rag
 QDRANT_URL=http://localhost:6333
-QDRANT_COLLECTION=documents_gemini
+QDRANT_COLLECTION=documents_hf_local
 
 # 💾 Cache (Upstash Redis)
 UPSTASH_REDIS_URL=https://...
@@ -539,16 +542,19 @@ S3_CACHE_BUCKET=adv-rag-cache
 
 See `.env.example` for the complete list.
 
-The Gemini models above are available on Google AI Studio's free tier, which
-still has per-project rate limits. Temporary 429s are retried with bounded
-backoff; exhausted daily quotas still require waiting for the quota reset.
-Google's free tier may use submitted content to improve its products, so do not
-send sensitive or confidential data. Embeddings use a separate
-`documents_gemini` collection; re-ingest documents into that collection after
-switching from another embedding model. When upgrading an existing `.env`, set
-`GEMINI_API_KEY`, replace any old OpenAI model names with the values above, and
-set `QDRANT_COLLECTION=documents_gemini`; then run `make seed-docs` to populate
-the new collection without rerunning database migrations.
+Chat and grading use Groq's OpenAI-compatible API with the same
+`openai/gpt-oss-20b` primary and `openai/gpt-oss-120b` fallback configured in
+the companion project. Groq limits vary by account and model; temporary 429s
+receive bounded retries before the configured fallback is attempted. Local
+embeddings use `sentence-transformers/all-MiniLM-L6-v2`; the model is downloaded
+once and cached locally, then embedding no longer makes hosted API calls.
+Groq inference is hosted and may be rate-limited or billed according to your
+account/model plan; it is not guaranteed to be free or unlimited.
+Create a separate `documents_hf_local` Qdrant collection and re-ingest the
+corpus when switching from Gemini embeddings. In an existing `.env`, set the
+Groq keys and model settings above and `QDRANT_COLLECTION=documents_hf_local`,
+then run `make seed-docs` to populate the new collection without rerunning
+database migrations.
 
 ---
 
@@ -569,7 +575,8 @@ See `docs/DEPLOYMENT_GUIDE.md` for deployment details.
 - **Vector DB**: [Qdrant](https://qdrant.tech) — High-performance vector search
 - **Database**: [PostgreSQL](https://www.postgresql.org) — Relational data + LangGraph checkpoints
 - **Cache**: [Upstash Redis](https://upstash.com) — Serverless Redis for caching & rate limits
-- **LLM & Embeddings**: [Google Gemini](https://ai.google.dev/) — Free-tier models via Google AI Studio
+- **LLM**: [Groq](https://groq.com/) — OpenAI GPT-OSS models through OpenAI-compatible API
+- **Embeddings**: [Sentence Transformers](https://www.sbert.net/) — Local Hugging Face model
 - **Security**: [llm-guard](https://llm-guard.com) — Input scanning + moderation
 - **Web Search**: [Tavily](https://tavily.com) — AI search API fallback
 - **Document Parsing**: [Docling](https://github.com/DS4SD/docling) — PDF/MD parsing

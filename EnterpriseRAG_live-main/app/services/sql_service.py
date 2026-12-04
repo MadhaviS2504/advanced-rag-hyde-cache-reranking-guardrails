@@ -12,6 +12,7 @@ from app.services.llm_service import generate
 from app.services.query_cache_service import query_cache
 
 def _serialize_value(value: Any) -> Any:
+    """Convert supported database scalar types into JSON-friendly values."""
     if isinstance(value, datetime.datetime):
         return value.isoformat()
     if isinstance(value, datetime.date):
@@ -30,12 +31,16 @@ def _serialize_value(value: Any) -> Any:
 
 
 def _serialize_row(row: dict[str, Any]) -> dict[str, Any]:
-    """Serialize all values in a row dict for JSON compatibility."""
+    """Return a row dictionary with each value converted for JSON output."""
     return {k: _serialize_value(v) for k, v in row.items()}
 
 
 def is_select_only(sql: str) -> bool:
-    """Return True if the SQL is a SELECT statement only."""
+    """Apply the service's basic SELECT-prefix and forbidden-keyword checks.
+
+    This is a lightweight input filter, not a complete PostgreSQL parser or a
+    substitute for database permissions.
+    """
     cleaned = sql.strip().lower()
     # Must start with select
     if not cleaned.startswith("select"):
@@ -50,10 +55,14 @@ def is_select_only(sql: str) -> bool:
 
 
 class SQLService:
+    """Generate read-only PostgreSQL queries and return serialized result rows."""
+
     def __init__(self):
+        """Initialize an empty per-instance database schema cache."""
         self._schema_context: str | None = None
 
     def _build_schema_context(self) -> str:
+        """Read public table and column metadata, caching it for this instance."""
         if self._schema_context is not None:
             return self._schema_context
 
@@ -83,6 +92,11 @@ class SQLService:
 
     
     def generate_sql(self, question: str) -> dict:
+        """Generate a PostgreSQL SELECT query and cache its SQL text.
+
+        Returns a mapping with ``sql`` and ``explanation`` keys. JSON parsing
+        and provider errors propagate to the caller.
+        """
         cached = query_cache.get_sql_generation(question)
         if cached is not None:
             return {"sql": cached, "explanation": "Loaded from SQL generation cache."}
@@ -110,6 +124,13 @@ class SQLService:
 
     
     def execute_sql(self, sql: str) -> list[dict]:
+        """Validate, execute, and cache a SELECT query's serialized rows.
+
+        Raises:
+            ValueError: If the SQL fails the service's SELECT-only filter.
+            Exception: If connecting to or querying PostgreSQL fails.
+
+        """
         if not is_select_only(sql):
             raise ValueError("Only SELECT statements are allowed")
         

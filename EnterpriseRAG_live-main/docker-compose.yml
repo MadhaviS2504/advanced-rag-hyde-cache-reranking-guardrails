@@ -38,14 +38,17 @@ services:
       - QDRANT_URL=http://qdrant:6333
       - UPSTASH_REDIS_URL=${UPSTASH_REDIS_URL:-${UPSTASH_REDIS_REST_URL:-}}
       - UPSTASH_REDIS_TOKEN=${UPSTASH_REDIS_TOKEN:-${UPSTASH_REDIS_REST_TOKEN:-}}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_OPENAI_BASE_URL=${GEMINI_OPENAI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
-      - LLM_MODEL_ANSWER=${LLM_MODEL_ANSWER:-gemini-3.5-flash-lite}
-      - LLM_MODEL_GRADER=${LLM_MODEL_GRADER:-gemini-3.5-flash-lite}
-      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-gemini-embedding-001}
-      - EMBEDDING_DIMENSIONS=${EMBEDDING_DIMENSIONS:-1536}
-      - QDRANT_COLLECTION=${QDRANT_COLLECTION:-documents_gemini}
-      - VANNA_MODEL=${VANNA_MODEL:-gemini-3.5-flash-lite}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_FALLBACK_API_KEY=${GROQ_FALLBACK_API_KEY:-}
+      - GROQ_BASE_URL=${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      - LLM_MODEL_ANSWER=${LLM_MODEL_ANSWER:-openai/gpt-oss-20b}
+      - LLM_MODEL_GRADER=${LLM_MODEL_GRADER:-openai/gpt-oss-20b}
+      - LLM_MODEL_FALLBACK=${LLM_MODEL_FALLBACK:-openai/gpt-oss-120b}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      - EMBEDDING_DIMENSIONS=${EMBEDDING_DIMENSIONS:-384}
+      - QDRANT_COLLECTION=${QDRANT_COLLECTION:-documents_hf_local}
+      - VANNA_MODEL=${VANNA_MODEL:-openai/gpt-oss-20b}
+      - HF_HOME=/root/.cache/huggingface
       - TAVILY_API_KEY=${TAVILY_API_KEY}
       - RERANKER_BACKEND=${RERANKER_BACKEND:-local}
       - VOYAGE_API_KEY=${VOYAGE_API_KEY:-}
@@ -62,9 +65,11 @@ services:
         condition: service_started
     volumes:
       - ./app:/app/app
+      - huggingface_cache:/root/.cache/huggingface
     command: ["python", "scripts/serve.py"]
 
 
 volumes:
   postgres_data:
   qdrant_data:
+  huggingface_cache:

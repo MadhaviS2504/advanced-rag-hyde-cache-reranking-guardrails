@@ -31,16 +31,18 @@ class Settings(BaseSettings):
     )
 
     # Language models and embeddings
-    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_openai_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    llm_model_answer: str = "gemini-3.5-flash-lite"
-    llm_model_grader: str = "gemini-3.5-flash-lite"
-    embedding_model: str = "gemini-embedding-001"
-    embedding_dimensions: int = 1536
+    groq_api_key: str = os.getenv("GROQ_API_KEY", "")
+    groq_fallback_api_key: str = os.getenv("GROQ_FALLBACK_API_KEY", "")
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model_answer: str = "openai/gpt-oss-20b"
+    llm_model_grader: str = "openai/gpt-oss-20b"
+    llm_model_fallback: str = "openai/gpt-oss-120b"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dimensions: int = 384
 
     # Vector storage
     qdrant_url: str = "http://localhost:6333"
-    qdrant_collection: str = "documents_gemini"
+    qdrant_collection: str = "documents_hf_local"
 
     # Relational database
     database_url: str = "postgresql://postgres:postgres@localhost:5432/adv_rag"
@@ -117,14 +119,13 @@ class Settings(BaseSettings):
     self_reflective_enabled_by_default: bool = False
 
     # SQL generation
-    vanna_model: str = "gemini-3.5-flash-lite"
+    vanna_model: str = "openai/gpt-oss-20b"
     vanna_temperature: float = 0.0
     vanna_seed: int = 42
 
     # Logging
     log_json: bool = False
     log_level: str = "INFO"
-
 
 settings = Settings()
 

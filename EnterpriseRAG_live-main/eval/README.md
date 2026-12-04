@@ -21,7 +21,7 @@ The current YAML file contains 40 cases. `expected_baseline` and `expected_with_
 2. The selected profile supplies the retrieval flags. An optional `--filter` keeps cases for that feature and the `baseline` cases.
 3. In the default `service` mode, `ServiceInvoker` calls `run_rag_with_trace_no_cache` directly in the Python process. It does not send an HTTP request to the API. Only `rag` and `web_fallback` intents are supported; unsupported intents and invocation errors are recorded in `skipped`.
 4. For each completed case, the runner collects the answer, retrieved contexts, actual sources, and golden reference data.
-5. `ragas_adapter.py` builds a Ragas dataset and evaluates it. The reference text is the case's `golden_answer_keywords` joined with commas. The grader LLM and embeddings use the application's configured Gemini models and API key.
+5. `ragas_adapter.py` builds a Ragas dataset and evaluates it. The reference text is the case's `golden_answer_keywords` joined with commas. The grader uses the configured Groq model; embeddings use the same local Sentence Transformers model as the application.
 6. `post_checks.py` adds the forbidden-keyword and source-overlap results. `reporting.py` computes mean Ragas metrics and the count of forbidden-keyword violations, then prints a table.
 7. The runner writes the full run—including flags, per-case results, skipped cases, and aggregates—to `eval/results/<UTC timestamp>_<profile>.json`. Use `--output` to choose another path.
 
@@ -83,8 +83,8 @@ This file defines data rather than methods. **`PROFILES`** maps each CLI profile
 ### `ragas_adapter.py`
 
 - **`METRICS`** lists the four Ragas metric objects used by every scored run.
-- **`_get_ragas_llm()`** configures the OpenAI-compatible client to use Gemini's API endpoint and creates the grader using `settings.llm_model_grader`.
-- **`_get_ragas_embeddings()`** adapts the application's Gemini document/query embeddings for Ragas.
+- **`_get_ragas_llm()`** configures the OpenAI-compatible client to use Groq's API endpoint and creates the grader using `settings.llm_model_grader`.
+- **`_get_ragas_embeddings()`** adapts the application's local Sentence Transformers embeddings for Ragas.
 - **`build_dataset(rows)`** maps the runner's row dictionaries to Ragas dataset columns: `user_input`, `response`, `retrieved_contexts`, and `reference`.
 - **`run(rows)`** returns an empty list for no rows. Otherwise it builds the dataset, calls `ragas.evaluate()` with the metrics, LLM, and embeddings, and converts the results to a list of dictionaries. `main()` attaches those dictionaries to the original rows in order.
 
@@ -125,13 +125,13 @@ This file contains cases, not executable methods. Each case uses these fields:
 
 ## Running evaluations
 
-Run commands from the `EnterpriseRAG_live-main` project root. Install the development extra for Ragas and the `local-rerank` extra for profiles that enable local reranking. Configure a valid `GEMINI_API_KEY`; Ragas uses Gemini for grading and embeddings. Google free-tier quotas still apply, and its free tier may use submitted content to improve its products. The application service also needs the backing services and credentials required by the selected cases.
+Run commands from the `EnterpriseRAG_live-main` project root. Install the development and `local-embeddings` extras, plus `local-rerank` for profiles that use reranking. Configure a valid `GROQ_API_KEY`; Ragas uses Groq for grading and the local Hugging Face Sentence Transformers model for embeddings. Groq inference is hosted and may be rate-limited or billed according to the account/model plan. The application service also needs the backing services required by the selected cases.
 
 ```powershell
-uv sync --extra dev
-uv run --extra dev python -m eval.run_ragas --profile naive
-uv run --extra dev --extra local-rerank python -m eval.run_ragas --profile hybrid+rerank+hyde --filter hyde
-uv run --extra dev --extra local-rerank python -m eval.run_ragas --profile all --output eval/results/manual-run.json
+uv sync --extra dev --extra local-embeddings
+uv run --extra dev --extra local-embeddings python -m eval.run_ragas --profile naive
+uv run --extra dev --extra local-embeddings --extra local-rerank python -m eval.run_ragas --profile hybrid+rerank+hyde --filter hyde
+uv run --extra dev --extra local-embeddings --extra local-rerank python -m eval.run_ragas --profile all --output eval/results/manual-run.json
 ```
 
 The `--mode` default is `service`. `--mode api` currently exits with a “not yet implemented” message.

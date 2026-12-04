@@ -6,7 +6,16 @@ from app.models import RetrievedChunk
 logger = logging.getLogger(__name__)
 
 def search_web(query: str, max_results: int = 5) -> list[RetrievedChunk]:
+    """Search Tavily and convert results into retrieval chunks.
 
+    Raises:
+        ValueError: If no Tavily API key is configured.
+
+    Returns:
+        Search results as chunks; provider errors are logged and return an
+        empty list.
+
+    """
     if not settings.tavily_api_key:
         raise ValueError("Tavily API key not configured")
 

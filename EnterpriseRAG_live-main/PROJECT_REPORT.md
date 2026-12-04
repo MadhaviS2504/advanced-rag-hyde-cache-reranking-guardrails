@@ -87,8 +87,8 @@ oncall_logs(id, incident_id, engineer, action, notes, logged_at)
 | **Language** | Python 3.12 |
 | **API Framework** | FastAPI 0.115 |
 | **Orchestration** | LangGraph (with Postgres checkpointer + interrupts) |
-| **LLM** | Google Gemini `gemini-3.5-flash-lite` |
-| **Embeddings** | Google Gemini `gemini-embedding-001` |
+| **LLM** | Groq `openai/gpt-oss-20b` with `openai/gpt-oss-120b` fallback |
+| **Embeddings** | Local Hugging Face `sentence-transformers/all-MiniLM-L6-v2` |
 | **Vector Store** | Qdrant (dense + sparse vectors) |
 | **Sparse Encoder** | FastEmbed / BM25 |
 | **Reranker** | Local cross-encoder (BGE) / Voyage AI |
@@ -208,7 +208,7 @@ flowchart LR
     CRAG -->|ok| Spot[Spotlighting<br/>XML-wrap chunks]
     Web --> Spot
 
-    Spot --> Gen[LLM Generate<br/>gemini-3.5-flash-lite]
+    Spot --> Gen[LLM Generate<br/>openai/gpt-oss-20b]
     Gen --> SR{Self-RAG<br/>reflect?}
     SR -->|needs regen| Gen
     SR -->|ok| Validate[L9 Output Validation]
@@ -461,7 +461,7 @@ After completing this project, learners will be able to:
 
 Possible enhancements learners can attempt after finishing the core project:
 
-- **🤖 Multi-LLM Provider Support** — Plug in Anthropic Claude (Opus / Sonnet / Haiku), Google Gemini, or local Llama via Ollama behind a provider-agnostic interface.
+- **🤖 Multi-LLM Provider Support** — Plug in Anthropic Claude (Opus / Sonnet / Haiku), other hosted APIs, or local Llama via Ollama behind a provider-agnostic interface.
 - **🖼️ Multi-Modal RAG** — Extend ingestion to embed page-level images and tables (Docling already supports this) and serve them in answers.
 - **🕸️ GraphRAG** — Build a knowledge graph over the K8s docs (Neo4j) and replace top-k retrieval with sub-graph extraction for complex multi-hop questions.
 - **🧑‍🚀 Agentic RAG** — Convert the LangGraph into a true ReAct agent that can plan, call multiple tools, and self-correct over many steps.
@@ -471,7 +471,7 @@ Possible enhancements learners can attempt after finishing the core project:
 - **🔁 Streaming Responses** — Convert `/query` to a streaming SSE endpoint and stream tokens to the Streamlit UI.
 - **🐳 Full Kubernetes Deployment** — Replace ECS with Helm charts, deploy Qdrant + Postgres as StatefulSets, add HPA.
 - **🛡️ NeMo Guardrails Integration** — Replace the bespoke security pipeline with NVIDIA NeMo Guardrails for declarative rails.
-- **🔍 Self-Hosted Embeddings** — Replace hosted Gemini embeddings with a local BGE / E5 model for full data sovereignty.
+- **🔍 Alternative Embeddings** — Evaluate BGE / E5 models for multilingual retrieval and domain-specific quality.
 - **🎯 Fine-Tuned Reranker** — Fine-tune a cross-encoder on collected (query, doc, label) triples from production traffic.
 
 ---
@@ -493,7 +493,7 @@ Possible enhancements learners can attempt after finishing the core project:
 - **FastAPI** — [fastapi.tiangolo.com](https://fastapi.tiangolo.com)
 - **Qdrant** — [qdrant.tech/documentation](https://qdrant.tech/documentation)
 - **Upstash Redis** — [upstash.com/docs/redis](https://upstash.com/docs/redis)
-- **Gemini API** — [ai.google.dev](https://ai.google.dev/gemini-api/docs)
+- **Groq API** — [console.groq.com/docs](https://console.groq.com/docs)
 - **Tavily Search** — [docs.tavily.com](https://docs.tavily.com)
 - **llm-guard** — [llm-guard.com](https://llm-guard.com)
 - **Docling** — [github.com/DS4SD/docling](https://github.com/DS4SD/docling)

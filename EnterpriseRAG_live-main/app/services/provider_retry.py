@@ -9,7 +9,20 @@ logger = logging.getLogger(__name__)
 
 
 def retry_rate_limited_call[T](operation: Callable[[], T], operation_name: str) -> T:
-    """Retry temporary provider 429s with bounded exponential backoff."""
+    """Retry a provider operation after recognized rate-limit responses.
+
+    Args:
+        operation: Zero-argument callable that performs one provider request.
+        operation_name: Human-readable label included in retry log messages.
+
+    Returns:
+        The operation's result on its first successful attempt.
+
+    Raises:
+        Exception: Immediately for non-rate-limit failures, or after the final
+            failed attempt.
+
+    """
     for attempt in range(_MAX_ATTEMPTS):
         try:
             return operation()

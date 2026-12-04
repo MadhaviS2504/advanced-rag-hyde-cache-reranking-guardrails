@@ -10,9 +10,11 @@ from app.models import RetrievedChunk
 
 
 def get_client() -> QdrantClient:
+    """Create a Qdrant client using the configured URL and request timeout."""
     return QdrantClient(url=settings.qdrant_url, timeout=30)
 
 def ensure_collection() -> None:
+    """Create the configured Qdrant collection if it does not already exist."""
     client = get_client()
     existing = {c.name for c in client.get_collections().collections}
 
@@ -26,6 +28,11 @@ def ensure_collection() -> None:
         )
 
 def upsert_chunks(chunks: list[RetrievedChunk], embeddings: list[list[float]]) -> None:
+    """Write chunk payloads and their matching vectors to Qdrant.
+
+    ``zip(strict=True)`` rejects mismatched chunk and embedding counts instead
+    of silently dropping unmatched values.
+    """
     ensure_collection()
     client  = get_client()
     points = [
@@ -39,6 +46,7 @@ def upsert_chunks(chunks: list[RetrievedChunk], embeddings: list[list[float]]) -
     client.upsert(collection_name=settings.qdrant_collection, points=points)
 
 def search(query_embedding: list[float], top_k: int = 5) -> list[RetrievedChunk]:
+    """Return the nearest Qdrant chunks for a precomputed query embedding."""
     client = get_client()
     results = client.query_points(
         collection_name=settings.qdrant_collection,
@@ -58,6 +66,7 @@ def search(query_embedding: list[float], top_k: int = 5) -> list[RetrievedChunk]
 
 
 def _build_sparse_index():
+    """Build a TF-IDF index from up to 10,000 stored Qdrant points."""
     from app.services.sparse_vector_service import SparseVectorIndex
     client = get_client()
     all_points, _next_page = client.scroll(
@@ -79,7 +88,7 @@ def _build_sparse_index():
     return sparse_index
 
 def sparse_search(query_text: str, top_k: int = 5) -> list[RetrievedChunk]:
-    """Pure sparse search using TF-IDF (no dense embeddings, no fusion)."""
+    """Search stored chunks with TF-IDF without dense vectors or score fusion."""
     sparse_index = _build_sparse_index()
     return sparse_index.search(query_text, top_k=top_k)
 
@@ -91,7 +100,11 @@ def hybrid_search(
     rrf_k: int = 60,
     sparse_top_k: int = 20,
 ) -> list[RetrievedChunk]:
+    """Fuse dense and TF-IDF result rankings with Reciprocal Rank Fusion.
 
+    Each retrieval leg fetches ``sparse_top_k`` candidates before fusion; the
+    combined ranking is truncated to ``top_k``.
+    """
     from app.services.sparse_vector_service import fuse_rrf
     dense_results = search(query_embedding, top_k=sparse_top_k)
     sparse_index = _build_sparse_index()

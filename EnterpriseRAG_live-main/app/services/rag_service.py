@@ -11,6 +11,7 @@ from app.models import (
 )
 from app.security.spotlighting import build_spotlighted_context
 from app.security.system_prompt import build_system_prompt
+
 from app.services.crag import crag_pipeline
 from app.services.embedding_service import embed_texts
 from app.services.hyde import HyDERetriever
@@ -24,6 +25,7 @@ from app.services.vector_store import hybrid_search, search, sparse_search
 
 
 def _flag(flags: dict | None, key: str, default):
+    """Read an option from a dictionary, or return its default for other input."""
     if not isinstance(flags, dict):
         return default
     return flags.get(key, default)
@@ -36,6 +38,11 @@ def _flag(flags: dict | None, key: str, default):
 
 
 def _retrieve(question: str, flags: dict | None = None) -> list[RetrievedChunk]:
+    """Run the configured dense, sparse, hybrid, or HyDE retrieval pipeline.
+
+    Optional reranking is applied before CRAG evaluates the final candidates;
+    CRAG may replace them with web-search results when enabled.
+    """
     final_top_k = int(_flag(flags, "top_k", 5))
     mode = _flag(flags, "search_mode", "dense")
     rerank = bool(_flag(flags, "enable_rerank", False))
@@ -83,12 +90,18 @@ def _generate(
     chunks: list[RetrievedChunk],
     flags: dict | None = None,
 ) -> ChatResponse:
+    """Generate an answer from retrieved context, optionally reflecting on it.
+
+    Self-reflection may refine the question and regenerate the answer within
+    the retry limit configured by ``should_regenerate``.
+    """
     enable_self_reflective = bool(_flag(flags, "enable_self_reflective", False))
 
     spotlighted = build_spotlighted_context(chunks)
     system = build_system_prompt()
 
     def _raw(q: str) -> str:
+        """Generate one answer using the current question and retrieved context."""
         return generate(system, f"{spotlighted}\n\nQuestion: {q}")["text"]
 
     working_q = question
@@ -132,6 +145,10 @@ def _generate(
 
 
 def _run_sql_inline(question: str) -> ChatResponse:
+    """Generate and execute a SQL query, formatting rows as a chat response.
+
+    SQL-path failures are logged and returned as a zero-confidence response.
+    """
     import json as _json
 
     svc = SQLService()
@@ -170,6 +187,11 @@ def _run_sql_inline(question: str) -> ChatResponse:
 def _run_hybrid_inline(
     question: str, flags: dict | None
 ) -> tuple[ChatResponse, list[RetrievedChunk]]:
+    """Combine retrieved document context with SQL results in one answer.
+
+    Retrieval or answer-generation errors propagate; a failed SQL leg is
+    logged and the response is generated without database rows.
+    """
     chunks = _retrieve(question, flags=flags)
     svc = SQLService()
     rows: list[dict] = []
@@ -215,6 +237,11 @@ def _run_hybrid_inline(
 
 
 def run_rag(question: str, flags: dict | int | None = None) -> ChatResponse:
+    """Route a question to SQL, hybrid, or RAG and cache its response.
+
+    A cache hit returns the stored response with cache-hit metadata set.
+    Dictionary flags configure retrieval and generation options.
+    """
     cache_ctx = (
         _cache_context(flags) if isinstance(flags, dict) else _cache_context(None)
     )
@@ -251,6 +278,7 @@ def run_rag(question: str, flags: dict | int | None = None) -> ChatResponse:
 
 
 def _cache_context(flags: dict | None) -> dict:
+    """Select behavior-affecting flags that must scope a cached RAG answer."""
     return {
         "search_mode": _flag(flags, "search_mode", "dense"),
         "enable_hyde": bool(_flag(flags, "enable_hyde", False)),
@@ -267,6 +295,11 @@ def _cache_context(flags: dict | None) -> dict:
 def run_rag_with_trace(
     question: str, flags: dict | int | None = None
 ) -> tuple[ChatResponse, list[RetrievedChunk]]:
+    """Run the selected route and return both its response and source chunks.
+
+    Unlike ``run_rag``, this evaluation-oriented entry point does not read or
+    write the RAG answer cache.
+    """
     intent = classify_intent(question)
     if intent == "sql":
         response = _run_sql_inline(question)

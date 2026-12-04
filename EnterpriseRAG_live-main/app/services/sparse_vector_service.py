@@ -6,7 +6,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 from app.models import RetrievedChunk
 
 class SparseVectorIndex:
+    """Thread-safe TF-IDF index over text-bearing document records."""
+
     def __init__(self) -> None:
+        """Create an empty TF-IDF index and its synchronization lock."""
         self.vectorizer = TfidfVectorizer(stop_words="english")
         self.documents: list[dict] = []
         self.matrix = None
@@ -14,6 +17,7 @@ class SparseVectorIndex:
 
 
     def fit(self, documents: list[dict]) -> None:
+        """Fit the index to documents, clearing it when input has no terms."""
         with self._lock:
             self.documents = documents
             if not documents:
@@ -32,7 +36,7 @@ class SparseVectorIndex:
         
 
     def search(self, query: str, top_k: int = 20) -> list[RetrievedChunk]:
-        """Return top-k chunks by TF-IDF cosine similarity."""
+        """Return up to ``top_k`` positive-similarity matches for a query."""
         with self._lock:
             if self.matrix is None or len(self.documents) == 0:
                 return []
@@ -60,7 +64,11 @@ def fuse_rrf(
     result_lists: list[list[RetrievedChunk]],
     rrf_k: int = 60,
 ) -> list[RetrievedChunk]:
-    """Fuse multiple ranked result lists using Reciprocal Rank Fusion."""
+    """Merge ranked lists using Reciprocal Rank Fusion.
+
+    Scores for matching chunk text are accumulated across lists. The first
+    encountered source is retained for each unique text.
+    """
     scores: dict[str, float] = {}
     meta: dict[str, dict] = {}
 

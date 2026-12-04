@@ -1,9 +1,9 @@
 .PHONY: help install sync seed seed-data api streamlit eval eval-baseline eval-hybrid eval-rerank eval-hyde eval-crag eval-all eval-diff test lint format
 
-FULL_EXTRAS = --extra dev --extra ingest --extra local-rerank
-INGEST_EXTRAS = --extra dev --extra ingest
-DEV_EXTRAS = --extra dev
-RERANK_EXTRAS = --extra dev --extra local-rerank
+FULL_EXTRAS = --extra dev --extra ingest --extra local-rerank --extra local-embeddings
+INGEST_EXTRAS = --extra dev --extra ingest --extra local-embeddings
+DEV_EXTRAS = --extra dev --extra local-embeddings
+RERANK_EXTRAS = --extra dev --extra local-rerank --extra local-embeddings
 
 help:
 	@echo "ADV RAG — Available commands"

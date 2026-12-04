@@ -28,7 +28,11 @@ Respond ONLY with a JSON object:
 
 
 def grade_chunks(question: str, chunks: list[RetrievedChunk]) -> CRAGEvaluation:
-    """Grade retrieved chunks for relevance to the question."""
+    """Ask the grader model to score retrieved chunks for question relevance.
+
+    A grading or parsing failure is logged and represented as an ``error``
+    evaluation with a zero score.
+    """
     documents = (
         "\n\n".join(f"{i + 1}. {chunk.text}" for i, chunk in enumerate(chunks))
         if chunks
@@ -63,7 +67,7 @@ def grade_chunks(question: str, chunks: list[RetrievedChunk]) -> CRAGEvaluation:
 
 
 def should_trigger_web_search(evaluation: CRAGEvaluation) -> bool:
-    """Return True if web search fallback should be triggered."""
+    """Return whether the evaluation score is below the configured threshold."""
     return (
         evaluation.relevance_score < settings.crag_relevance_threshold
     )
@@ -74,7 +78,19 @@ def crag_pipeline(
     chunks: list[RetrievedChunk],
     enable_crag: bool = True,
 ) -> tuple[list[RetrievedChunk], CRAGEvaluation, bool]:
+    """Grade retrieval results and optionally replace them with web results.
 
+    Args:
+        question: Original user question used for grading and web search.
+        chunks: Locally retrieved chunks to evaluate.
+        enable_crag: Whether grading and conditional web fallback are enabled.
+
+    Returns:
+        A tuple of selected chunks, the grading result, and whether web search
+        supplied the selected chunks. If Tavily is unconfigured after fallback
+        is needed, the selected chunk list is empty.
+
+    """
     if not enable_crag:
         return (
             chunks,

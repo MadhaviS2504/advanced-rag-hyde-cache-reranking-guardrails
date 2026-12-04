@@ -42,11 +42,17 @@ _DOCUMENT_HINTS = (
 )
 
 def _looks_like_document_question(question: str) -> bool:
+    """Return whether the question matches a known document-specific hint."""
     lowered = question.lower()
     return any(hint in lowered for hint in _DOCUMENT_HINTS)
 
 
 def classify_intent(question: str) -> Intent:
+    """Classify a question as SQL, RAG, or hybrid, using cache when available.
+
+    Known document-focused questions are routed directly to RAG. Invalid model
+    output or a provider failure is logged and falls back to the RAG route.
+    """
     if _looks_like_document_question(question):
         query_cache.set_intent(question, "rag")
         return "rag"

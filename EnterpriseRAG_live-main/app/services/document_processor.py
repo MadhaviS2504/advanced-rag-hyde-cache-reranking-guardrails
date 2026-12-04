@@ -8,7 +8,10 @@ from docling.document_converter import DocumentConverter, PdfFormatOption
 from loguru import logger
 
 class DocumentProcessor:
+    """Convert supported documents into text chunks with source metadata."""
+
     def __init__(self):
+        """Configure Docling conversion and hybrid chunking on the CPU."""
         pipeline_options = PdfPipelineOptions()
         pipeline_options.accelerator_options = AcceleratorOptions(
             num_threads=8, device=AcceleratorDevice.CPU
@@ -19,6 +22,16 @@ class DocumentProcessor:
         self.chunker = HybridChunker()
 
     def process_document(self, file_path: str) -> list[dict]:
+        """Convert a document and return its text chunks and source metadata.
+
+        Args:
+            file_path: Path to a document supported by Docling.
+
+        Returns:
+            Chunk dictionaries containing ``text`` and ``source``; page
+            provenance is included when Docling provides it.
+
+        """
         result = self.converter.convert(file_path)
         doc = result.document
         chunk_iter = self.chunker.chunk(doc)

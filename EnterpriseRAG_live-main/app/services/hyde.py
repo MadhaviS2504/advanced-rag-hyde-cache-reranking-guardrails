@@ -13,14 +13,22 @@ _HYDE_SYSTEM_PROMPT = (
 )
 
 def _normalize_text(text: str) -> str:
-    """Normalize whitespace for deduplication."""
+    """Collapse repeated whitespace and trim text for result deduplication."""
     return re.sub(r"\s+", " ", text.strip())
 
 class HyDERetriever:
+    """Retrieve passages using generated hypothetical answers and the query."""
+
     def __init__(self, num_hypotheses: int | None = None) -> None:
+        """Set the number of hypothetical answers to generate per query."""
         self.num_hypotheses = num_hypotheses or settings.hyde_num_hypotheses
 
     def retrieve(self, question: str, top_k: int = 5) -> list[RetrievedChunk]:
+        """Generate query hypotheses, retrieve their neighbors, and deduplicate.
+
+        Failed hypothesis generations or individual vector searches are skipped;
+        the original question is still embedded and searched.
+        """
         if not question or not question.strip():
             return []
 

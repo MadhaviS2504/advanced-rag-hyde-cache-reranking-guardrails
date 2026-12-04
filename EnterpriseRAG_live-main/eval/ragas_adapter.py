@@ -27,16 +27,16 @@ METRICS = [
 
 def _get_ragas_llm():
     """Create a Ragas-compatible LLM using app settings."""
-    if not settings.gemini_api_key:
-        raise ValueError("GEMINI_API_KEY must be configured to run Ragas evaluations")
-    os.environ["OPENAI_API_KEY"] = settings.gemini_api_key
-    os.environ["OPENAI_BASE_URL"] = settings.gemini_openai_base_url
-    os.environ["OPENAI_API_BASE"] = settings.gemini_openai_base_url
+    if not settings.groq_api_key:
+        raise ValueError("GROQ_API_KEY must be configured to run Ragas evaluations")
+    os.environ["OPENAI_API_KEY"] = settings.groq_api_key
+    os.environ["OPENAI_BASE_URL"] = settings.groq_base_url
+    os.environ["OPENAI_API_BASE"] = settings.groq_base_url
     return llm_factory(settings.llm_model_grader)
 
 
-class GeminiEmbeddings(Embeddings):
-    """Adapt the application's Gemini embeddings for LangChain/Ragas."""
+class LocalSentenceTransformerEmbeddings(Embeddings):
+    """Adapt the application's local embeddings for LangChain/Ragas."""
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         from app.services.embedding_service import embed_texts
@@ -51,9 +51,7 @@ class GeminiEmbeddings(Embeddings):
 
 def _get_ragas_embeddings():
     """Create Ragas-compatible embeddings using app settings."""
-    if not settings.gemini_api_key:
-        raise ValueError("GEMINI_API_KEY must be configured to run Ragas evaluations")
-    return LangchainEmbeddingsWrapper(GeminiEmbeddings())
+    return LangchainEmbeddingsWrapper(LocalSentenceTransformerEmbeddings())
 
 def build_dataset(rows: list[dict]) -> Dataset:
     return Dataset.from_dict(
